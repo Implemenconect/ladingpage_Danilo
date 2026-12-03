@@ -1,0 +1,60 @@
+# Stack Swarm do Portainer — Portal do Vereador
+# Portainer > Stacks > Add stack > Repository
+#   URL: https://github.com/Implemenconect/ladingpage_Danilo  ·  Reference: refs/heads/main
+#   Compose path: deploy/portainer-stack.yml
+#
+# A imagem é gerada pelo GitHub Actions (.github/workflows/docker.yml) a cada push na main.
+# Banco de dados: SQLite embutido, sobe nesta mesma stack (volume portal_data). Sem senha de banco.
+# Senha temporária do painel: ADMIN_PASSWORD vazio => gerada na 1ª subida e gravada em
+# /app/data/CREDENCIAIS-INICIAIS.txt (Portainer > container > Console: cat /app/data/CREDENCIAIS-INICIAIS.txt).
+version: "3.8"
+
+services:
+  portal:
+    image: ${IMAGE:-ghcr.io/implemenconect/ladingpage_danilo:latest}
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TRUST_PROXY: 1
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@portal.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_DEMO: 0
+      # Cloudflare R2 — preencha no Portainer (Environment variables)
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - portal_data:/app/data
+      - portal_backups:/app/backups
+      - portal_uploads:/app/public/uploads
+    networks:
+      - traefik_public
+    deploy:
+      replicas: 1  # SQLite: uma réplica só
+      restart_policy:
+        condition: any
+      update_config:
+        order: stop-first
+      labels:
+        - traefik.enable=true
+        - traefik.docker.network=traefik_public
+        - traefik.http.routers.portal-vereador.rule=Host(`${DOMAIN:-portal.exemplo.com.br}`)
+        - traefik.http.routers.portal-vereador.entrypoints=websecure
+        - traefik.http.routers.portal-vereador.tls.certresolver=letsencrypt
+        - traefik.http.services.portal-vereador.loadbalancer.server.port=3000
+
+volumes:
+  portal_data:
+  portal_backups:
+  portal_uploads:
+
+networks:
+  traefik_public:
+    external: true

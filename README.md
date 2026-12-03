@@ -66,9 +66,15 @@ Tudo o que for enviado pelo painel (biblioteca de mídia, capas, fotos, logo de 
 
 ## Deploy no Portainer
 
-O repositório já tem `Dockerfile`, `docker-compose.yml` (stack) e `.env.example` (lista de variáveis).
+O repositório já tem `Dockerfile`, `docker-compose.yml` (Compose simples), `deploy/portainer-stack.yml` (Swarm + Traefik) e `.env.example` (lista de variáveis).
 
-**Opção A — direto do Git (recomendado):**
+**Servidor com Swarm + Traefik (o nosso):** a imagem é gerada pelo GitHub Actions a cada push na `main` e publicada em `ghcr.io/implemenconect/ladingpage_danilo:latest`.
+1. Portainer → **Registries → Add registry → GitHub**: seu usuário do GitHub e um token com permissão `read:packages` (necessário enquanto o pacote for privado).
+2. Portainer → **Stacks → Add stack → Repository**: URL `https://github.com/Implemenconect/ladingpage_Danilo`, reference `refs/heads/main`, compose path `deploy/portainer-stack.yml`; em *Authentication*, o mesmo usuário + token (repositório privado).
+3. **Environment variables**: `DOMAIN` (domínio do site, já apontado para o servidor), `ADMIN_EMAIL`, e as `R2_*`. Deixe `ADMIN_PASSWORD` vazio para gerar uma senha temporária.
+4. **Deploy the stack.** HTTPS sai automático pelo Traefik (Let's Encrypt).
+
+**Opção A — Compose direto do Git (servidor sem Swarm):**
 1. Suba este repositório para o GitHub/GitLab (pode ser privado).
 2. Portainer → **Stacks → Add stack → Repository**: informe a URL do repositório, o branch e o caminho `docker-compose.yml` (para repositório privado, ative *Authentication* com um token de acesso).
 3. Em **Environment variables**, preencha as variáveis do `.env.example` (pelo menos `ADMIN_EMAIL`, `ADMIN_PASSWORD` e as `R2_*`).
