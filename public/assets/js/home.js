@@ -146,7 +146,7 @@ const ctaSec = (sec) => html`<section class="cta-band">
   <div class="wrap">
     <h2>${sec.title}</h2>
     ${sec.subtitle ? html`<p>${sec.subtitle}</p>` : ''}
-    <div class="actions"><a class="btn btn-navy" href="/denuncias">${ic('megaphone')} Registrar agora</a><a class="btn btn-line" href="/acompanhar">${ic('search')} Acompanhar protocolo</a></div>
+    <div class="actions"><a class="btn btn-navy" href="/denuncias">${ic('megaphone')} Registrar agora</a></div>
   </div>
 </section>`;
 
