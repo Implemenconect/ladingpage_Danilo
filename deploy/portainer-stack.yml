@@ -57,6 +57,15 @@ services:
       - portal_uploads:/app/src/public/uploads
     networks:
       - traefik_public
+    # O Traefik deste servidor lê os rótulos dos CONTAINERS (provider docker), por isso eles
+    # ficam aqui e também em deploy.labels (para um Traefik em modo Swarm).
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=traefik_public
+      - traefik.http.routers.portal-vereador.rule=Host(`${DOMAIN:-portal.exemplo.com.br}`)
+      - traefik.http.routers.portal-vereador.entrypoints=websecure
+      - traefik.http.routers.portal-vereador.tls.certresolver=letsencrypt
+      - traefik.http.services.portal-vereador.loadbalancer.server.port=3000
     deploy:
       replicas: 1  # SQLite: uma réplica só
       restart_policy:
