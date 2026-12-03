@@ -1,0 +1,23 @@
+node_modules
+data
+backups
+tests
+.git
+.gitattributes
+.gitignore
+.claude
+.env
+.env.*
+*.log
+Dockerfile
+docker-compose.yml
+README.md
+
+# Uploads de desenvolvimento ficam de fora; só as imagens padrão do portal vão na imagem.
+public/uploads/*
+!public/uploads/logo.svg
+!public/uploads/hero.webp
+!public/uploads/hero-mobile.webp
+!public/uploads/retrato.webp
+!public/uploads/cidade.webp
+!public/uploads/og.jpg

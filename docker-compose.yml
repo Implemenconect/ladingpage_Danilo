@@ -1,0 +1,47 @@
+# Stack do Portainer — Portal do Vereador
+# Portainer > Stacks > Add stack > "Repository" (este repositório) ou "Web editor" (colar este arquivo).
+# Preencha as variáveis na seção "Environment variables" do Portainer (modelo em .env.example).
+#
+# Banco de dados: SQLite embutido, sobe junto nesta stack (arquivo /app/data/portal.db no volume
+# portal_data). Não há servidor de banco separado nem senha de banco.
+# Senha temporária do painel: deixe ADMIN_PASSWORD vazio e o portal gera uma senha aleatória na
+# primeira subida, gravada em /app/data/CREDENCIAIS-INICIAIS.txt (veja pelo Console do container).
+services:
+  portal:
+    image: ${IMAGE:-portal-vereador:latest}
+    build: .
+    container_name: portal-vereador
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SEED_DEMO: ${SEED_DEMO:-0}
+      # Cloudflare R2 — imagens, documentos e vídeos enviados pelo painel
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+      # E-mail de recuperação de senha (opcional)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      # Importadores automáticos (0 desliga)
+      SINE_SYNC: ${SINE_SYNC:-1}
+      COURSES_SYNC: ${COURSES_SYNC:-1}
+    volumes:
+      - portal_data:/app/data          # banco SQLite + anexos privados das denúncias
+      - portal_backups:/app/backups    # backups diários (14 últimos)
+      - portal_uploads:/app/public/uploads  # imagens padrão + uploads quando o R2 não está configurado
+
+volumes:
+  portal_data:
+  portal_backups:
+  portal_uploads:

@@ -6,6 +6,7 @@ const { get, all } = require('./db');
 const auth = require('./auth');
 const settings = require('./settings');
 const crud = require('./crud');
+const storage = require('./storage');
 const { seedIfEmpty } = require('./seed');
 const sine = require('./sine');
 const evg = require('./evg');
@@ -33,6 +34,7 @@ app.use((req, res, next) => {
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data: blob: https:",
       "frame-src https://www.youtube-nocookie.com https://www.google.com https://www.instagram.com",
+      `media-src 'self' ${storage.publicOrigin()}`.trim(),
       "connect-src 'self'",
       "base-uri 'self'",
       "form-action 'self'",

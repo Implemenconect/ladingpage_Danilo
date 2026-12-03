@@ -2,4 +2,6 @@ node_modules/
 data/
 backups/
 .env
+# uploads feitos em desenvolvimento (as imagens padrão do portal continuam versionadas)
+public/uploads/*/
 *.log

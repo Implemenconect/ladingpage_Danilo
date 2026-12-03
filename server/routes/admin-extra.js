@@ -80,17 +80,21 @@ router.post('/media/:id/replace', auth.requirePerm('media', 'edit'), (req, res, 
   });
 });
 
-router.delete('/media/:id', auth.requirePerm('media', 'delete'), (req, res) => {
-  const row = get('SELECT * FROM media WHERE id = ?', Number(req.params.id));
-  if (!row) return res.status(404).json({ success: false, error: 'Arquivo não encontrado.' });
-  const usage = mediaUsage(row.url);
-  if (usage.length && req.query.force !== '1') {
-    return res.status(409).json({ success: false, error: 'Este arquivo está em uso.', data: usage });
+router.delete('/media/:id', auth.requirePerm('media', 'delete'), async (req, res, next) => {
+  try {
+    const row = get('SELECT * FROM media WHERE id = ?', Number(req.params.id));
+    if (!row) return res.status(404).json({ success: false, error: 'Arquivo não encontrado.' });
+    const usage = mediaUsage(row.url);
+    if (usage.length && req.query.force !== '1') {
+      return res.status(409).json({ success: false, error: 'Este arquivo está em uso.', data: usage });
+    }
+    await media.deleteFiles(row); // local disk or Cloudflare R2
+    run('DELETE FROM media WHERE id = ?', row.id);
+    auth.audit(req.user, 'delete', 'media', row.id, `Excluiu arquivo ${row.original_name}`);
+    return ok(res, true);
+  } catch (err) {
+    return next(err);
   }
-  media.deleteFiles(row);
-  run('DELETE FROM media WHERE id = ?', row.id);
-  auth.audit(req.user, 'delete', 'media', row.id, `Excluiu arquivo ${row.original_name}`);
-  return ok(res, true);
 });
 
 // Private ticket attachments: only staff who can view tickets.
