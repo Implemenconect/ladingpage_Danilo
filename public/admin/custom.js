@@ -18,7 +18,7 @@ const TABS = [
     ['theme.font', 'Tipografia', 'font'], ['theme.radius', 'Arredondamento dos cantos (px)', 'range'],
   ]],
   ['Banner principal', [
-    ['hero.kicker', 'Selo acima do título', 'text'], ['hero.title', 'Título', 'text'], ['hero.highlight', 'Título em destaque (amarelo)', 'text'],
+    ['hero.title', 'Título', 'text'], ['hero.highlight', 'Título em destaque (amarelo)', 'text'],
     ['hero.subtitle', 'Descrição', 'textarea'],
     ['hero.background', 'Imagem do banner (desktop)', 'image', 'Imagem aérea da cidade, idealmente 1920×1080.'],
     ['hero.backgroundMobile', 'Imagem do banner (celular)', 'image', 'Recorte vertical/centralizado para telas pequenas.'],

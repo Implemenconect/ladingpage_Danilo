@@ -22,7 +22,6 @@ function hero(s, d) {
     </div>` : html`<div style="height:96px"></div>`}
     <div class="wrap hero-body">
       <div class="hero-main">
-        ${h.kicker ? html`<span class="kicker">${ic('pin')} ${h.kicker}</span>` : ''}
         <h1 id="hero-title">${h.title} ${h.highlight ? html`<em>${h.highlight}</em>` : ''}</h1>
         ${h.subtitle ? html`<p class="lead">${h.subtitle}</p>` : ''}
         <div class="hero-actions">${btn(h.primaryButton, 'btn-yellow')}${btn(h.secondaryButton, 'btn-ghost')}</div>

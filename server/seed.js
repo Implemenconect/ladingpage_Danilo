@@ -25,8 +25,26 @@ const SHORTCUTS = [
   ['Divulgue seu comércio', 'Cadastre seu negócio no guia da cidade', 'store', '/comercio#cadastrar'],
   ['Encontre empregos', 'Vagas abertas na região', 'briefcase', '/empregos'],
   ['Profissionalize-se', 'Cursos gratuitos e capacitação', 'graduation', '/cursos'],
+  ['Notícias da cidade', 'O que está acontecendo em Santo Antônio da Barra', 'newspaper', '/noticias'],
   ['Fale com o vereador', 'WhatsApp, e-mail e atendimento', 'chat', '/fale-comigo'],
 ];
+
+const NEWS_SHORTCUT_MARK = 'migration:shortcut-news';
+
+/** One-off for databases seeded before the news shortcut existed: adds it once, before "Fale com o vereador". */
+function addNewsShortcut() {
+  if (get('SELECT key FROM settings WHERE key = ?', NEWS_SHORTCUT_MARK)) return;
+  tx(() => {
+    if (!get("SELECT id FROM shortcuts WHERE url = '/noticias'")) {
+      const [title, subtitle, icon, url] = SHORTCUTS.find((s) => s[3] === '/noticias');
+      const talk = get("SELECT sort FROM shortcuts WHERE url = '/fale-comigo' ORDER BY sort LIMIT 1");
+      const sort = talk ? talk.sort : (get('SELECT MAX(sort) AS m FROM shortcuts')?.m || 0) + 1;
+      if (talk) run('UPDATE shortcuts SET sort = sort + 1 WHERE sort >= ?', sort);
+      run('INSERT INTO shortcuts (title, subtitle, icon, url, active, sort) VALUES (?, ?, ?, ?, 1, ?)', title, subtitle, icon, url, sort);
+    }
+    run("INSERT INTO settings (key, draft, published) VALUES (?, '1', '1')", NEWS_SHORTCUT_MARK);
+  });
+}
 
 const iso = (days) => {
   const d = new Date(Date.now() + days * 864e5 - new Date().getTimezoneOffset() * 60000);
@@ -95,7 +113,11 @@ function seedIfEmpty({ force = false } = {}) {
       ['settings', 'users', 'sessions', 'notifications', 'audit_log', 'revisions', 'ticket_notes', 'ticket_history'].forEach((t) => run(`DELETE FROM ${t}`));
     });
   }
-  if (get('SELECT id FROM users LIMIT 1')) return false;
+  settings.migrateHeroCopy();
+  if (get('SELECT id FROM users LIMIT 1')) {
+    addNewsShortcut();
+    return false;
+  }
 
   const email = (process.env.ADMIN_EMAIL || 'admin@portal.local').toLowerCase();
   const password = process.env.ADMIN_PASSWORD || `${crypto.randomBytes(6).toString('base64url')}9a`;

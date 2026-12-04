@@ -58,7 +58,7 @@ router.get('/home', (_req, res) => {
     news: pubList('news', { limit: 7, orderBy: 'featured DESC, publish_at DESC' }).items,
     spotlight: pubList('mandate', { limit: 1, where: ['featured = 1'], orderBy: 'date DESC, id DESC' }).items[0] || null,
     jobs: pubList('jobs', { limit: 4 }),
-    courses: pubList('courses', { limit: 3 }),
+    courses: pubList('courses', { limit: 3, orderBy: `COALESCE(featured, 0) DESC, ${M('courses').orderBy}` }),
     businesses: pubList('businesses', { limit: 8, orderBy: 'RANDOM()' }).items.map(publicBusiness),
     social: pubList('social', { limit: 6 }).items,
     places: pubList('places', { limit: 100 }).items,

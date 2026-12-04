@@ -24,18 +24,17 @@ const DEFAULTS = {
   },
   announcement: { enabled: false, text: '', url: '' },
   hero: {
-    kicker: 'Santo Antônio da Barra · Goiás',
-    title: 'Firme na luta,',
-    highlight: 'forte nas ações.',
-    subtitle: 'Um mandato aberto, presente nos bairros e com prestação de contas em tempo real. Acompanhe, fiscalize e participe.',
+    title: 'Bora para cima,',
+    highlight: 'Santo Antônio da Barra',
+    subtitle: 'Um portal criado para conectar a população a novas oportunidades, facilitar o acesso a vagas de emprego, oferecer cursos de qualificação profissional e manter os cidadãos informados sobre as principais notícias da cidade.',
     background: '/uploads/hero.webp',
     backgroundMobile: '/uploads/hero-mobile.webp',
     photo: '',
     showBackground: true,
     showPhoto: false,
     showMap: true,
-    primaryButton: { label: 'Explorar o portal', url: '#atalhos' },
-    secondaryButton: { label: 'Fale com o vereador', url: '/fale-comigo' },
+    primaryButton: { label: 'Fale com o vereador', url: '/fale-comigo' },
+    secondaryButton: { label: 'Faça uma denúncia', url: '/denuncias' },
   },
   about: {
     photo: '/uploads/retrato.webp',
@@ -152,7 +151,7 @@ function sanitize(input) {
 
   const h = s.hero;
   out.hero = {
-    kicker: txt(h.kicker, 120), title: txt(h.title, 120), highlight: txt(h.highlight, 120), subtitle: txt(h.subtitle, 400),
+    title: txt(h.title, 120), highlight: txt(h.highlight, 120), subtitle: txt(h.subtitle, 400),
     background: url(h.background), backgroundMobile: url(h.backgroundMobile), photo: url(h.photo),
     showBackground: !!h.showBackground, showPhoto: !!h.showPhoto, showMap: !!h.showMap,
     primaryButton: { label: txt(h.primaryButton.label, 40), url: url(h.primaryButton.url) },
@@ -211,4 +210,28 @@ function status() {
   return row ? { hasDraft: !row.same, updatedAt: row.updated_at, publishedAt: row.published_at } : { hasDraft: false };
 }
 
-module.exports = { DEFAULTS, FONTS, read, sanitize, saveDraft, publish, status };
+const OLD_HERO_TITLE = 'Firme na luta,';
+const NEW_HERO_FIELDS = ['title', 'highlight', 'subtitle', 'primaryButton', 'secondaryButton'];
+
+/** One-off: swap the old default banner copy for the new one, only where it was never edited. */
+function migrateHeroCopy() {
+  const row = get('SELECT draft, published FROM settings WHERE key = ?', SETTINGS_KEY);
+  if (!row) return;
+  const update = (raw) => {
+    const data = JSON.parse(raw);
+    if (!data.hero || data.hero.title !== OLD_HERO_TITLE) return raw;
+    const fresh = Object.fromEntries(NEW_HERO_FIELDS.map((k) => [k, DEFAULTS.hero[k]]));
+    return JSON.stringify({ ...data, hero: { ...data.hero, ...fresh, kicker: undefined } });
+  };
+  try {
+    const draft = update(row.draft);
+    const published = update(row.published);
+    if (draft !== row.draft || published !== row.published) {
+      run('UPDATE settings SET draft = ?, published = ? WHERE key = ?', draft, published, SETTINGS_KEY);
+    }
+  } catch (err) {
+    process.stderr.write(`[settings] migração do banner ignorada: ${err.message}\n`);
+  }
+}
+
+module.exports = { DEFAULTS, FONTS, read, sanitize, saveDraft, publish, status, migrateHeroCopy };

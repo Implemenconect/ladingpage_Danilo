@@ -178,6 +178,7 @@ const MODULES = [
       { name: 'start_date', label: 'Data de início', type: 'date', list: true },
       { name: 'deadline', label: 'Prazo de inscrição', type: 'date' },
       { name: 'url', label: 'Link de inscrição', type: 'url' },
+      { name: 'featured', label: 'Destacar na página inicial', type: 'bool', list: true, help: 'Cursos marcados aparecem primeiro na home (até 3). Se houver menos de 3, o restante é completado automaticamente.' },
       { name: 'status', label: 'Situação', type: 'select', options: [...STATUS_PUB, { value: 'expired', label: 'Encerrado' }], default: 'draft', list: true },
       { name: 'source', label: 'Origem', type: 'select', options: opt([['manual', 'Cadastro manual'], ['evg', 'Escola Virtual.Gov (automático)']]), default: 'manual', readonly: true, list: true },
       { name: 'external_key', label: 'Chave externa', type: 'text', readonly: true, hidden: true },
