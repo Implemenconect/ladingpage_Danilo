@@ -250,7 +250,7 @@ async function boot() {
       const t = s.theme;
       const st = document.documentElement.style;
       st.setProperty('--navy', t.primary); st.setProperty('--navy-2', t.secondary); st.setProperty('--yellow', t.accent);
-      st.setProperty('--white', t.text); st.setProperty('--muted', t.muted); st.setProperty('--radius', `${t.radius}px`);
+      st.setProperty('--white', t.text); st.setProperty('--muted', t.muted); st.setProperty('--radius', `${t.radius / 16}rem`);
       st.setProperty('--font', `'${t.font}', system-ui, sans-serif`);
     }
     document.getElementById('top').innerHTML = String(headerTpl(s, data.menu));

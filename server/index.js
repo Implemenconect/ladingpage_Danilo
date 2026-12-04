@@ -139,7 +139,7 @@ function renderIndex(req) {
     '<meta name="twitter:card" content="summary_large_image">',
     `<meta name="theme-color" content="${esc(t.primary)}">`,
     `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${encodeURIComponent(t.font).replace(/%20/g, '+')}:wght@400;500;600;700;800&display=swap">`,
-    `<style>:root{--navy:${t.primary};--navy-2:${t.secondary};--yellow:${t.accent};--white:${t.text};--muted:${t.muted};--radius:${t.radius}px;--font:'${esc(t.font)}',system-ui,sans-serif}</style>`,
+    `<style>:root{--navy:${t.primary};--navy-2:${t.secondary};--yellow:${t.accent};--white:${t.text};--muted:${t.muted};--radius:${t.radius / 16}rem;--font:'${esc(t.font)}',system-ui,sans-serif}</style>`,
     `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: s.identity.councilorName, jobTitle: s.identity.role, image: abs(s.identity.photo), address: { '@type': 'PostalAddress', addressLocality: s.identity.city, addressRegion: s.identity.state, addressCountry: 'BR' } }).replace(/</g, '\\u003c')}</script>`,
   ].join('\n  ');
   return cachedIndex.replace('<!--SEO-->', head);
