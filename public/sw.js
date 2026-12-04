@@ -1,7 +1,7 @@
 // Service worker: makes the portal installable and keeps it usable on weak mobile connections.
 // Strategy: network-first for pages and public API (fresh content), cache-first for static assets.
-const VERSION = 'pv-v2';
-const SHELL = ['/', '/assets/css/site.css', '/assets/js/app.js', '/assets/js/lib.js', '/assets/js/icons.js', '/assets/icon.svg'];
+const VERSION = 'pv-v3';
+const SHELL = ['/', '/assets/css/site.css', '/assets/js/app.js', '/assets/js/lib.js', '/assets/js/icons.js', '/assets/favicon.png', '/assets/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

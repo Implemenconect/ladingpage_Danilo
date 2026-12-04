@@ -60,7 +60,7 @@ app.get('/manifest.webmanifest', (_req, res) => {
   res.type('application/manifest+json').send(JSON.stringify({
     name: s.identity.portalName, short_name: s.identity.councilorName, start_url: '/', display: 'standalone',
     background_color: s.theme.primary, theme_color: s.theme.primary, lang: 'pt-BR',
-    icons: [{ src: '/assets/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+    icons: [{ src: '/assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }],
   }));
 });
 app.get('/sw.js', (_req, res) => res.sendFile(path.join(ROOT, 'sw.js'), { headers: { 'Cache-Control': 'no-cache' } }));

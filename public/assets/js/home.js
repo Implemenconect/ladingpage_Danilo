@@ -1,8 +1,11 @@
 import {
   html, ic, render, api, safeHref, extAttrs, state, fmtDate, countUp, reveal, socialRow, instagramFeed, MANDATE_LABELS,
 } from './lib.js';
-import { newsFeature, newsRow, jobCard, courseCard, bizCard, postCard, empty } from './cards.js';
+import { newsRow, jobCard, courseCard, bizCard, postCard, empty } from './cards.js';
 import { mountMap, radarCard } from './map.js';
+import { newsCarousel, mountCarousels } from './carousel.js';
+
+const CAROUSEL_SIZE = 3;
 
 const head = (sec, link, linkLabel) => html`<div class="sec-head reveal">
   <div><span class="eyebrow"><span class="tricolor"></span>${sec.eyebrow || ''}</span><h2>${sec.title}</h2>${sec.subtitle ? html`<p>${sec.subtitle}</p>` : ''}</div>
@@ -65,11 +68,13 @@ function spotlightSec(sec, d) {
 }
 
 function newsSec(sec, d) {
-  const [first, ...rest] = d.news;
+  const [first] = d.news;
+  const slides = d.news.slice(0, CAROUSEL_SIZE);
+  const rest = d.news.slice(CAROUSEL_SIZE);
   return html`<section class="section white" id="noticias">
     <div class="wrap">${head({ ...sec, eyebrow: 'Notícias' }, first ? '/noticias' : '', 'Todas as notícias')}
       ${first
-        ? html`<div class="news-layout">${newsFeature(first)}<div class="news-list">${rest.slice(0, 4).map(newsRow)}</div></div>`
+        ? html`<div class="news-layout">${newsCarousel(slides)}${rest.length ? html`<div class="news-list">${rest.slice(0, 4).map(newsRow)}</div>` : ''}</div>`
         : empty('Em breve as primeiras notícias do mandato aparecerão aqui.')}
     </div>
   </section>`;
@@ -168,6 +173,7 @@ export async function homeView(main, _params, _query, stale) {
   };
   render(main, html`${hero(s, data)}${s.home.sections.filter((x) => x.enabled && R[x.key]).map((x) => R[x.key](x))}`);
   countUp(main);
+  mountCarousels(main);
   reveal(main);
   document.title = s.seo.title;
 
