@@ -5,7 +5,7 @@ import { newsRow, jobCard, courseCard, bizCard, postCard, empty } from './cards.
 import { mountMap, radarCard } from './map.js';
 import { newsCarousel, mountCarousels } from './carousel.js';
 
-const CAROUSEL_SIZE = 3;
+const CAROUSEL_SIZE = 5;
 
 const head = (sec, link, linkLabel) => html`<div class="sec-head reveal">
   <div><span class="eyebrow"><span class="tricolor"></span>${sec.eyebrow || ''}</span><h2>${sec.title}</h2>${sec.subtitle ? html`<p>${sec.subtitle}</p>` : ''}</div>
@@ -70,11 +70,14 @@ function spotlightSec(sec, d) {
 function newsSec(sec, d) {
   const [first] = d.news;
   const slides = d.news.slice(0, CAROUSEL_SIZE);
-  const rest = d.news.slice(CAROUSEL_SIZE);
+  // Side list = the other carousel news. The carousel hides the row on screen and puts the next ones first.
+  const rows = slides.length > 1
+    ? slides.map((n, i) => html`<div class="news-list-item" data-row="${i}"${i === 0 ? ' hidden' : ''}>${newsRow(n)}</div>`)
+    : [];
   return html`<section class="section white" id="noticias">
     <div class="wrap">${head({ ...sec, eyebrow: 'Notícias' }, first ? '/noticias' : '', 'Todas as notícias')}
       ${first
-        ? html`<div class="news-layout">${newsCarousel(slides)}${rest.length ? html`<div class="news-list">${rest.slice(0, 4).map(newsRow)}</div>` : ''}</div>`
+        ? html`<div class="news-layout">${newsCarousel(slides)}${rows.length ? html`<div class="news-list" data-carousel-rows>${rows}</div>` : ''}</div>`
         : empty('Em breve as primeiras notícias do mandato aparecerão aqui.')}
     </div>
   </section>`;

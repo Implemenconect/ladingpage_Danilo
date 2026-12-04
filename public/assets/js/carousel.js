@@ -33,10 +33,18 @@ function setup(el) {
   let paused = false;
   let settleTimer;
 
+  // Optional linked list next to the carousel: shows the other slides, upcoming ones first.
+  const rows = [...(el.parentElement?.querySelectorAll('[data-carousel-rows] [data-row]') || [])];
+
   const mark = (i) => {
     current = i;
     slides.forEach((s, k) => { s.inert = k !== i; });
     dots.forEach((d, k) => d.setAttribute('aria-current', String(k === i)));
+    rows.forEach((r) => {
+      const k = Number(r.dataset.row);
+      r.hidden = k === i;
+      r.style.order = String((k - i + slides.length) % slides.length);
+    });
   };
   const go = (i) => {
     const next = (i + slides.length) % slides.length;

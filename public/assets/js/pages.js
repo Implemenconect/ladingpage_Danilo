@@ -2,7 +2,7 @@ import {
   html, raw, ic, render, api, qs, safeHref, extAttrs, state, nav, fmtDate, demoTag, pager, debounce, toast, ytId,
   MANDATE_LABELS, PROGRESS, progressLabel, JOB_KIND, MODALITY, socialRow, instagramFeed,
 } from './lib.js';
-import { newsCard, mandateItem, jobCard, courseCard, bizCard, postCard, progressBar, empty } from './cards.js';
+import { newsCard, newsRow, mandateItem, jobCard, courseCard, bizCard, postCard, progressBar, empty } from './cards.js';
 import { mountMap } from './map.js';
 import { bizRequestForm, wireBizForm } from './forms.js';
 
@@ -171,19 +171,22 @@ export async function newsDetail(main, [slug], _q, stale) {
   if (stale()) return;
   const n = data.item;
   setTitle(n.title);
-  render(main, html`<section class="page-hero"><div class="wrap article" style="max-width:860px">
-      <nav class="crumbs"><a href="/">Início</a><span>/</span><a href="/noticias">Notícias</a>${n.category ? html`<span>/</span><a href="/noticias?category=${encodeURIComponent(n.category)}">${n.category}</a>` : ''}</nav>
-      <h1 style="margin-top:14px">${n.title}</h1>
-      ${n.summary ? html`<p style="font-size:1.1rem">${n.summary}</p>` : ''}
-      <div class="meta"><span>${ic('calendar')} ${fmtDate(n.publish_at, { long: true })}</span>${n.author ? html`<span>${ic('user')} ${n.author}</span>` : ''}${demoTag(n)}</div>
+  render(main, html`<section class="page-hero news-hero"><div class="wrap news-hero-grid${n.cover ? '' : ' no-cover'}">
+      <div class="news-hero-text">
+        <nav class="crumbs"><a href="/">Início</a><span>/</span><a href="/noticias">Notícias</a>${n.category ? html`<span>/</span><a href="/noticias?category=${encodeURIComponent(n.category)}">${n.category}</a>` : ''}</nav>
+        ${n.category || n.featured ? html`<div class="meta">${n.featured ? html`<span class="tag yellow">Destaque</span>` : ''}${n.category ? html`<span class="tag">${n.category}</span>` : ''}</div>` : ''}
+        <h1>${n.title}</h1>
+        ${n.summary ? html`<p class="news-hero-summary">${n.summary}</p>` : ''}
+        <div class="meta"><span>${ic('calendar')} ${fmtDate(n.publish_at, { long: true })}</span>${n.author ? html`<span>${ic('user')} ${n.author}</span>` : ''}${demoTag(n)}</div>
+      </div>
+      ${n.cover ? html`<figure class="news-hero-cover"><img src="${safeHref(n.cover)}" alt="${n.title}" width="1200" height="675" fetchpriority="high"></figure>` : ''}
     </div></section>
-    <div class="wrap page-body"><article class="article">
-      ${n.cover ? html`<figure class="article-cover"><img src="${safeHref(n.cover)}" alt="${n.title}" width="1200" height="675"></figure>` : ''}
+    <div class="wrap page-body news-body"><article class="news-article">
       <div class="prose">${raw(n.content || '')}</div>
       ${n.tags.length ? html`<div class="meta" style="margin-top:20px">${n.tags.map((t) => html`<span class="tag">#${t}</span>`)}</div>` : ''}
       ${shareBar(n.title)}
     </article>
-    ${data.related.length ? html`<h2 style="margin-top:20px">Leia também</h2><div class="grid grid-3">${data.related.map(newsCard)}</div>` : ''}
+    ${data.related.length ? html`<aside class="news-aside" aria-labelledby="related-title"><h2 id="related-title">Leia também</h2><div class="news-list">${data.related.map(newsRow)}</div><a class="link-arrow" href="/noticias">Todas as notícias ${ic('arrow')}</a></aside>` : ''}
     </div>`);
   wireShare(main);
 }
