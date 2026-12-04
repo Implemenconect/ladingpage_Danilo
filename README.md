@@ -78,7 +78,7 @@ O repositório já tem `Dockerfile`, `docker-compose.yml` (Compose simples), `de
 1. Suba este repositório para o GitHub/GitLab (pode ser privado).
 2. Portainer → **Stacks → Add stack → Repository**: informe a URL do repositório, o branch e o caminho `docker-compose.yml` (para repositório privado, ative *Authentication* com um token de acesso).
 3. Em **Environment variables**, preencha as variáveis do `.env.example` (pelo menos `ADMIN_EMAIL`, `ADMIN_PASSWORD` e as `R2_*`).
-4. **Deploy the stack.** O Portainer gera a imagem e sobe o container. Para atualizar depois: *Pull and redeploy* (ou ative *GitOps updates*).
+4. **Deploy the stack.** O container baixa o código do GitHub e sobe o portal. Depois disso, cada push na `main` entra no ar sozinho em até ~5 min: o container confere o último commit (`UPDATE_CHECK_SECONDS`) e reinicia para baixar a versão nova. *Pull and redeploy* só reinicia o container quando o próprio `deploy/portainer-stack.yml` muda.
 
 **Opção B — imagem pronta:** gere e envie a imagem para um registro (`docker build -t usuario/portal-vereador:1.0 .` e `docker push ...`), defina `IMAGE=usuario/portal-vereador:1.0` nas variáveis e use *Web editor* colando o `docker-compose.yml`.
 

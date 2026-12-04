@@ -5,7 +5,9 @@
 #
 # Sem imagem própria: usa a imagem oficial do Node e, a cada início do container, baixa o código
 # do GitHub (repositório público, branch GIT_REF), instala as dependências e sobe o portal.
-# Para atualizar o site depois de um push: Portainer > stack > "Pull and redeploy".
+# Atualização automática: a cada UPDATE_CHECK_SECONDS (padrão 300 s) o container consulta o último
+# commit do GIT_REF; se mudou, reinicia sozinho e baixa a versão nova. Não precisa redeploy após push.
+# (Um "Pull and redeploy" sem mudança neste arquivo não reinicia o container no Swarm.)
 #
 # Banco de dados: SQLite embutido, sobe nesta mesma stack (volume portal_data). Sem senha de banco.
 # Senha temporária do painel: ADMIN_PASSWORD vazio => gerada na 1ª subida e gravada em
@@ -24,6 +26,7 @@ services:
       TRUST_PROXY: 1
       GIT_REPO: ${GIT_REPO:-Implemenconect/ladingpage_Danilo}
       GIT_REF: ${GIT_REF:-main}
+      UPDATE_CHECK_SECONDS: ${UPDATE_CHECK_SECONDS:-300}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@portal.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SEED_DEMO: 0
@@ -43,14 +46,32 @@ services:
       - -c
       - |
         set -e
-        echo "[deploy] baixando $$GIT_REPO@$$GIT_REF"
+        latest() {
+          node -e "fetch('https://api.github.com/repos/'+process.env.GIT_REPO+'/commits/'+process.env.GIT_REF,{headers:{'user-agent':'portal-deploy','accept':'application/vnd.github.sha'}}).then(r=>r.ok?r.text():'').then(t=>process.stdout.write(/^[0-9a-f]{40}$$/.test(t.trim())?t.trim():'')).catch(()=>{})"
+        }
+        SHA=$$(latest)
+        REF=$${SHA:-refs/heads/$$GIT_REF}
+        echo "[deploy] baixando $$GIT_REPO@$$REF"
         mkdir -p /app/src /app/data /app/backups
-        node -e "fetch('https://codeload.github.com/'+process.env.GIT_REPO+'/tar.gz/refs/heads/'+process.env.GIT_REF).then(r=>{if(!r.ok)throw new Error('GitHub HTTP '+r.status);return r.arrayBuffer()}).then(b=>process.stdout.write(Buffer.from(b))).catch(e=>{console.error(e.message);process.exit(1)})" > /tmp/src.tgz
+        REF="$$REF" node -e "fetch('https://codeload.github.com/'+process.env.GIT_REPO+'/tar.gz/'+process.env.REF).then(r=>{if(!r.ok)throw new Error('GitHub HTTP '+r.status);return r.arrayBuffer()}).then(b=>process.stdout.write(Buffer.from(b))).catch(e=>{console.error(e.message);process.exit(1)})" > /tmp/src.tgz
         tar -xzf /tmp/src.tgz -C /app/src --strip-components=1
         echo "[deploy] instalando dependências"
         npm ci --omit=dev --no-audit --no-fund
         echo "[deploy] iniciando o portal"
-        exec node server/index.js
+        node server/index.js &
+        APP=$$!
+        trap 'kill -TERM $$APP 2>/dev/null' TERM INT
+        if [ -n "$$SHA" ]; then
+          ( while sleep "$$UPDATE_CHECK_SECONDS"; do
+              NEW=$$(latest)
+              if [ -n "$$NEW" ] && [ "$$NEW" != "$$SHA" ]; then
+                echo "[deploy] nova versão $$NEW no GitHub; reiniciando para atualizar"
+                kill -TERM $$APP
+                break
+              fi
+            done ) &
+        fi
+        wait $$APP
     volumes:
       - portal_data:/app/data
       - portal_backups:/app/backups
