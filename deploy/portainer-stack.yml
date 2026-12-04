@@ -6,7 +6,8 @@
 # Sem imagem própria: usa a imagem oficial do Node e, a cada início do container, baixa o código
 # do GitHub (repositório público, branch GIT_REF), instala as dependências e sobe o portal.
 # Atualização automática: a cada UPDATE_CHECK_SECONDS (padrão 300 s) o container consulta o último
-# commit do GIT_REF; se mudou, reinicia sozinho e baixa a versão nova. Não precisa redeploy após push.
+# commit do GIT_REF; se mudou, prepara a versão nova com o site no ar e troca o processo em ~1 s,
+# sem reiniciar o container. Não precisa redeploy após push. www.DOMAIN redireciona para DOMAIN.
 # (Um "Pull and redeploy" sem mudança neste arquivo não reinicia o container no Swarm.)
 #
 # Banco de dados: SQLite embutido, sobe nesta mesma stack (volume portal_data). Sem senha de banco.
@@ -49,29 +50,67 @@ services:
         latest() {
           node -e "fetch('https://api.github.com/repos/'+process.env.GIT_REPO+'/commits/'+process.env.GIT_REF,{headers:{'user-agent':'portal-deploy','accept':'application/vnd.github.sha'}}).then(r=>r.ok?r.text():'').then(t=>process.stdout.write(/^[0-9a-f]{40}$$/.test(t.trim())?t.trim():'')).catch(()=>{})"
         }
+        # Prepara uma versão em /app/next (download + npm ci) sem mexer no site que está no ar.
+        prepare() {
+          rm -rf /app/next && mkdir -p /app/next &&
+          REF="$$1" node -e "fetch('https://codeload.github.com/'+process.env.GIT_REPO+'/tar.gz/'+process.env.REF).then(r=>{if(!r.ok)throw new Error('GitHub HTTP '+r.status);return r.arrayBuffer()}).then(b=>process.stdout.write(Buffer.from(b))).catch(e=>{console.error(e.message);process.exit(1)})" > /tmp/src.tgz &&
+          tar -xzf /tmp/src.tgz -C /app/next --strip-components=1 &&
+          (cd /app/next && npm ci --omit=dev --no-audit --no-fund)
+        }
+        # Troca o código em /app/src pela versão preparada só movendo pastas (instantâneo),
+        # preservando o volume de uploads. A versão antiga vai para /app/old e é apagada depois.
+        swap() {
+          rm -rf /app/old && mkdir -p /app/old/public /app/src/public
+          for f in /app/src/* /app/src/.??*; do [ -e "$$f" ] && [ "$${f##*/}" != public ] && mv "$$f" /app/old/; done
+          for f in /app/src/public/* /app/src/public/.??*; do [ -e "$$f" ] && [ "$${f##*/}" != uploads ] && mv "$$f" /app/old/public/; done
+          for f in /app/next/* /app/next/.??*; do [ -e "$$f" ] && [ "$${f##*/}" != public ] && mv "$$f" /app/src/; done
+          for f in /app/next/public/* /app/next/public/.??*; do
+            [ -e "$$f" ] || continue
+            if [ "$${f##*/}" = uploads ]; then cp -a "$$f"/. /app/src/public/uploads/; else mv "$$f" /app/src/public/; fi
+          done
+          rm -rf /app/next
+          return 0
+        }
+        mkdir -p /app/src /app/data /app/backups
         SHA=$$(latest)
         REF=$${SHA:-refs/heads/$$GIT_REF}
         echo "[deploy] baixando $$GIT_REPO@$$REF"
-        mkdir -p /app/src /app/data /app/backups
-        REF="$$REF" node -e "fetch('https://codeload.github.com/'+process.env.GIT_REPO+'/tar.gz/'+process.env.REF).then(r=>{if(!r.ok)throw new Error('GitHub HTTP '+r.status);return r.arrayBuffer()}).then(b=>process.stdout.write(Buffer.from(b))).catch(e=>{console.error(e.message);process.exit(1)})" > /tmp/src.tgz
-        tar -xzf /tmp/src.tgz -C /app/src --strip-components=1
-        echo "[deploy] instalando dependências"
-        npm ci --omit=dev --no-audit --no-fund
-        echo "[deploy] iniciando o portal"
-        node server/index.js &
-        APP=$$!
-        trap 'kill -TERM $$APP 2>/dev/null' TERM INT
+        prepare "$$REF"
+        swap
+        echo "$$SHA" > /app/current.sha
+        rm -f /app/next.ready
+        trap 'kill -TERM $$(cat /app/app.pid) 2>/dev/null; exit 0' TERM INT
+        # Atualização sem derrubar o site: a versão nova é preparada com o portal no ar e só então
+        # o processo é trocado (alguns segundos), sem reiniciar o container.
         if [ -n "$$SHA" ]; then
           ( while sleep "$$UPDATE_CHECK_SECONDS"; do
               NEW=$$(latest)
-              if [ -n "$$NEW" ] && [ "$$NEW" != "$$SHA" ]; then
-                echo "[deploy] nova versão $$NEW no GitHub; reiniciando para atualizar"
-                kill -TERM $$APP
-                break
+              [ -n "$$NEW" ] && [ "$$NEW" != "$$(cat /app/current.sha)" ] && [ ! -f /app/next.ready ] || continue
+              echo "[deploy] nova versão $$NEW no GitHub; preparando com o site no ar"
+              if prepare "$$NEW"; then
+                echo "$$NEW" > /app/next.sha && touch /app/next.ready
+                kill -TERM "$$(cat /app/app.pid)"
+              else
+                echo "[deploy] falha ao preparar $$NEW; mantendo a versão atual"
               fi
             done ) &
         fi
-        wait $$APP
+        while true; do
+          echo "[deploy] iniciando o portal ($$(cat /app/current.sha))"
+          node server/index.js &
+          echo $$! > /app/app.pid
+          ( rm -rf /app/old ) &
+          CODE=0
+          wait "$$(cat /app/app.pid)" || CODE=$$?
+          if [ -f /app/next.ready ]; then
+            swap
+            mv /app/next.sha /app/current.sha
+            rm -f /app/next.ready
+            echo "[deploy] atualizado para $$(cat /app/current.sha)"
+            continue
+          fi
+          exit $$CODE
+        done
     volumes:
       - portal_data:/app/data
       - portal_backups:/app/backups
@@ -87,6 +126,14 @@ services:
       - traefik.http.routers.portal-vereador.entrypoints=websecure
       - traefik.http.routers.portal-vereador.tls.certresolver=letsencrypt
       - traefik.http.services.portal-vereador.loadbalancer.server.port=3000
+      - traefik.http.routers.portal-vereador-www.rule=Host(`www.${DOMAIN:-portal.exemplo.com.br}`)
+      - traefik.http.routers.portal-vereador-www.entrypoints=websecure
+      - traefik.http.routers.portal-vereador-www.tls.certresolver=letsencrypt
+      - traefik.http.routers.portal-vereador-www.middlewares=portal-vereador-www
+      - traefik.http.routers.portal-vereador-www.service=portal-vereador
+      - traefik.http.middlewares.portal-vereador-www.redirectregex.regex=^https?://www.(.+)
+      - traefik.http.middlewares.portal-vereador-www.redirectregex.replacement=https://$${1}
+      - traefik.http.middlewares.portal-vereador-www.redirectregex.permanent=true
     deploy:
       replicas: 1  # SQLite: uma réplica só
       restart_policy:
@@ -101,6 +148,14 @@ services:
         - traefik.http.routers.portal-vereador.entrypoints=websecure
         - traefik.http.routers.portal-vereador.tls.certresolver=letsencrypt
         - traefik.http.services.portal-vereador.loadbalancer.server.port=3000
+        - traefik.http.routers.portal-vereador-www.rule=Host(`www.${DOMAIN:-portal.exemplo.com.br}`)
+        - traefik.http.routers.portal-vereador-www.entrypoints=websecure
+        - traefik.http.routers.portal-vereador-www.tls.certresolver=letsencrypt
+        - traefik.http.routers.portal-vereador-www.middlewares=portal-vereador-www
+        - traefik.http.routers.portal-vereador-www.service=portal-vereador
+        - traefik.http.middlewares.portal-vereador-www.redirectregex.regex=^https?://www.(.+)
+        - traefik.http.middlewares.portal-vereador-www.redirectregex.replacement=https://$${1}
+        - traefik.http.middlewares.portal-vereador-www.redirectregex.permanent=true
 
 volumes:
   portal_data:
